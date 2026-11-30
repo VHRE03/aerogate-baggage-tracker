@@ -1,0 +1,82 @@
+# =====================================================================
+# AeroGate Baggage Tracker - base configuration (Increment 1)
+# Spring Boot 4.x / Spring Kafka 4.x / Jackson 3 (tools.jackson.*)
+# =====================================================================
+
+spring:
+  application:
+    name: aerogate-baggage-tracker
+
+  # Java 21 virtual threads for the whole request-processing stack.
+  threads:
+    virtual:
+      enabled: true
+
+  # ---------------------------------------------------------------------
+  # H2 in-memory database
+  # ---------------------------------------------------------------------
+  datasource:
+    url: jdbc:h2:mem:aerogatedb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  # ---------------------------------------------------------------------
+  # Spring Kafka 4.x (Spring Boot 4 modularized starter: spring-boot-starter-kafka)
+  # NOTE: Kafka producers/consumers are NOT implemented yet (increments 2-9).
+  #       These properties are the definitive ones for the upcoming increments.
+  # ---------------------------------------------------------------------
+  kafka:
+    bootstrap-servers: localhost:9092
+    admin:
+      # If the broker is unreachable or topic creation fails, fail the application
+      # startup fast and explicitly instead of running silently without Kafka.
+      fail-fast: true
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      # Spring Kafka 4.x / Jackson 3 (tools.jackson.*) serializer.
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        # Embed the event type in the headers so consumers can deserialized it.
+        spring.json.add.type.headers: true
+    consumer:
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # Spring Kafka 4.x / Jackson 3 (tools.jackson.*) deserializer.
+      value-deserializer: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+      properties:
+        # Only the AeroGate event contracts are trusted for deserialization.
+        spring.json.trusted.packages: com.aerogate.baggage.event
+        spring.json.use.type.headers: true
+
+# ---------------------------------------------------------------------
+# Server
+# ---------------------------------------------------------------------
+server:
+  port: 8080
+
+# ---------------------------------------------------------------------
+# OpenAPI / Swagger UI
+# ---------------------------------------------------------------------
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    com.aerogate.baggage: INFO
