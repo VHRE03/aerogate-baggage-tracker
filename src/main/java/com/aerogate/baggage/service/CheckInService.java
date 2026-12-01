@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import com.aerogate.baggage.producer.CheckInProducer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -35,12 +36,20 @@ public class CheckInService {
     private final BaggageAuditLogRepository baggageAuditLogRepository;
     private final FlightRepository flightRepository;
 
-    public CheckInService(BaggageRepository baggageRepository,
-                          BaggageAuditLogRepository baggageAuditLogRepository,
-                          FlightRepository flightRepository) {
+    // Productor encargado de publicar de forma asíncrona los eventos de check-in en Kafka
+    private final CheckInProducer checkInProducer;
+
+    // Inyección por constructor: garantiza que el productor sea inmutable y obligatorio al arrancar
+    public CheckInService(
+            BaggageRepository baggageRepository,
+            BaggageAuditLogRepository baggageAuditLogRepository,
+            FlightRepository flightRepository,
+            CheckInProducer checkInProducer
+    ) {
         this.baggageRepository = baggageRepository;
         this.baggageAuditLogRepository = baggageAuditLogRepository;
         this.flightRepository = flightRepository;
+        this.checkInProducer = checkInProducer;
     }
 
     /**
@@ -88,6 +97,10 @@ public class CheckInService {
 
         // TODO [Kafka Inc 4 / Inc 6]: Publish BaggageCheckedInEvent via CheckInProducer
         //  to KafkaTopics.BAGGAGE_CHECKIN using bagTagId as key (same-partition ordering per bag).
+
+        // Publica el evento en Kafka usando bagTagId como clave de partición para que todos los
+        // eventos de una misma maleta vayan a la misma partición y conserven su orden cronológico
+        checkInProducer.publish(event.bagTagId(), event);
 
         return event;
     }
